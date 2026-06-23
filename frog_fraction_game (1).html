@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frog Fraction Jump</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f0f4f8; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    #app { width: 100%; max-width: 700px; background: #fff; border-radius: 16px; padding: 1.5rem; box-shadow: 0 4px 24px rgba(0,0,0,0.10); }
+    h1 { font-size: 22px; font-weight: 600; color: #1a202c; margin-bottom: 1.25rem; text-align: center; }
+    #river-scene { position: relative; width: 100%; height: 200px; background: linear-gradient(180deg, #b3e0f7 0%, #7ec8e3 40%, #4a9fc4 100%); border-radius: 12px; overflow: hidden; margin-bottom: 1.5rem; }
+    .ripple { position: absolute; bottom: 0; width: 100%; height: 60px; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.08) 0px, rgba(255,255,255,0.15) 20px, rgba(255,255,255,0.08) 40px); animation: ripple 3s linear infinite; }
+    @keyframes ripple { from { background-position: 0 0; } to { background-position: 80px 0; } }
+    .lily-pad { position: absolute; bottom: 28px; width: 38px; height: 28px; background: #3a9e4f; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; border: 2px solid #2d7a3c; transition: transform 0.3s; }
+    .lily-pad.lit { background: #5dc96e; box-shadow: 0 0 8px #5dc96e; }
+    .start-bank { position: absolute; left: 0; bottom: 0; width: 54px; height: 80px; background: #6b9e3f; border-radius: 0 12px 0 0; }
+    .end-bank { position: absolute; right: 0; bottom: 0; width: 54px; height: 80px; background: #6b9e3f; border-radius: 12px 0 0 0; }
+    .bank-label { position: absolute; bottom: 20px; font-size: 11px; font-weight: 600; color: #fff; text-align: center; width: 54px; line-height: 1.3; }
+    #frog { position: absolute; font-size: 28px; transition: left 0.7s cubic-bezier(.68,-0.55,.27,1.55), bottom 0.3s; bottom: 48px; z-index: 10; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
+    #progress-row { display: flex; gap: 6px; align-items: center; justify-content: center; margin-bottom: 1rem; }
+    .prog-dot { width: 16px; height: 16px; border-radius: 50%; background: #e2e8f0; border: 1.5px solid #cbd5e0; transition: background 0.3s; }
+    .prog-dot.done { background: #3a9e4f; border-color: #2d7a3c; }
+    .prog-dot.current { background: #fbbf24; border-color: #d97706; }
+    #question-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+    #question-label { font-size: 13px; color: #64748b; margin-bottom: 0.5rem; }
+    #question-text { font-size: 24px; font-weight: 600; color: #1a202c; font-family: 'Courier New', monospace; letter-spacing: 0.02em; }
+    #ops-hint { font-size: 12px; color: #94a3b8; margin-top: 0.5rem; }
+    #feedback-area { min-height: 56px; margin-bottom: 1rem; padding: 0.75rem 1rem; border-radius: 8px; font-size: 14px; line-height: 1.6; display: none; }
+    #feedback-area.hint { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; display: block; }
+    #feedback-area.explain { background: #eff6ff; color: #1e40af; border: 1px solid #93c5fd; display: block; }
+    #feedback-area.correct { background: #f0fdf4; color: #166534; border: 1px solid #86efac; display: block; }
+    #answer-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    #answer-row input { width: 110px; font-family: 'Courier New', monospace; font-size: 17px; text-align: center; padding: 6px 10px; border: 1px solid #cbd5e0; border-radius: 8px; outline: none; }
+    #answer-row input:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96,165,250,0.2); }
+    #answer-row .slash { font-size: 22px; font-weight: 600; color: #374151; }
+    #answer-row .note { font-size: 12px; color: #94a3b8; }
+    #submit-btn { background: #3a9e4f; color: #fff; border: none; border-radius: 8px; padding: 0 18px; height: 38px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.2s, transform 0.1s; }
+    #submit-btn:hover { background: #2d7a3c; }
+    #submit-btn:active { transform: scale(0.97); }
+    #submit-btn:disabled { background: #9ca3af; cursor: not-allowed; }
+    #score-row { display: flex; gap: 16px; font-size: 13px; color: #64748b; justify-content: flex-end; }
+    #score-row b { color: #1a202c; }
+    #win-screen { display: none; text-align: center; padding: 2rem 1rem; }
+    #win-screen .win-emoji { font-size: 64px; margin-bottom: 0.75rem; }
+    #win-screen h2 { font-size: 24px; font-weight: 700; color: #1a202c; margin-bottom: 0.5rem; }
+    #win-screen p { font-size: 15px; color: #64748b; margin-bottom: 1.5rem; }
+    #play-again { background: #3a9e4f; color: #fff; border: none; border-radius: 8px; padding: 0 24px; height: 42px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    #play-again:hover { background: #2d7a3c; }
+    pre { font-family: 'Courier New', monospace; font-size: 12px; white-space: pre-wrap; margin-top: 6px; line-height: 1.7; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <h1>🐸 Frog Fraction Jump</h1>
+
+  <div id="river-scene">
+    <div class="start-bank"><div class="bank-label">Start</div></div>
+    <div class="end-bank"><div class="bank-label">Other side!</div></div>
+    <div class="ripple"></div>
+    <div id="lily-pads-container"></div>
+    <div id="frog">🐸</div>
+  </div>
+
+  <div id="progress-row"></div>
+
+  <div id="main-game">
+    <div id="question-card">
+      <div id="question-label">Simplify the expression:</div>
+      <div id="question-text"></div>
+      <div id="ops-hint"></div>
+    </div>
+    <div id="feedback-area"></div>
+    <div id="answer-row">
+      <input type="text" id="num-input" placeholder="Numerator" autocomplete="off" />
+      <span class="slash">/</span>
+      <input type="text" id="den-input" placeholder="Denominator" autocomplete="off" />
+      <span class="note">(whole number? put it in numerator, leave 1 in denominator)</span>
+      <button id="submit-btn">Check</button>
+    </div>
+    <div id="score-row">
+      <span>Correct: <b id="correct-count">0</b>/10</span>
+      <span>Attempts this problem: <b id="attempt-count">0</b></span>
+    </div>
+  </div>
+
+  <div id="win-screen">
+    <div class="win-emoji">🐸🌿</div>
+    <h2>You made it across!</h2>
+    <p>Amazing job simplifying all 10 fraction expressions. The frog reached the other side!</p>
+    <button id="play-again">Play again</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { let t = b; b = a % b; a = t; } return a; }
+  function simplify(n, d) { if (d === 0) return null; let g = gcd(Math.abs(n), Math.abs(d)); let sn = n / g, sd = d / g; if (sd < 0) { sn = -sn; sd = -sd; } return { n: sn, d: sd }; }
+  function lcm(a, b) { return Math.abs(a * b) / gcd(a, b); }
+  function randInt(lo, hi) { return Math.floor(Math.random() * (hi - lo + 1)) + lo; }
+  function pickSmall() { return randInt(1, 9); }
+  function pickNonZero() { let v; do { v = randInt(-8, 8); } while (v === 0); return v; }
+
+  const OPS = ['+', '-', '×', '÷'];
+
+  function applyOp(n1, d1, n2, d2, op) {
+    if (op === '+') { let L = lcm(d1, d2); return [n1 * (L / d1) + n2 * (L / d2), L]; }
+    if (op === '-') { let L = lcm(d1, d2); return [n1 * (L / d1) - n2 * (L / d2), L]; }
+    if (op === '×') { return [n1 * n2, d1 * d2]; }
+    if (op === '÷') { if (n2 === 0) return null; return [n1 * d2, d1 * n2]; }
+  }
+
+  function makeTwoOp() {
+    let shuffle = OPS.slice().sort(() => Math.random() - 0.5);
+    let op1 = shuffle[0], op2 = shuffle[1];
+    let a_n = pickNonZero(), a_d = pickSmall();
+    let b_n = pickNonZero(), b_d = pickSmall();
+    let c_n = pickNonZero(), c_d = pickSmall();
+    let hasMulDiv1 = (op1 === '×' || op1 === '÷');
+    let hasMulDiv2 = (op2 === '×' || op2 === '÷');
+    let rn, rd;
+
+    if (hasMulDiv1 || (!hasMulDiv1 && !hasMulDiv2)) {
+      let r1 = applyOp(a_n, a_d, b_n, b_d, op1);
+      if (!r1) return null;
+      let s1 = simplify(r1[0], r1[1]);
+      if (!s1) return null;
+      let r2 = applyOp(s1.n, s1.d, c_n, c_d, op2);
+      if (!r2) return null;
+      rn = r2[0]; rd = r2[1];
+    } else {
+      let r1 = applyOp(b_n, b_d, c_n, c_d, op2);
+      if (!r1) return null;
+      let s1 = simplify(r1[0], r1[1]);
+      if (!s1) return null;
+      let r2 = applyOp(a_n, a_d, s1.n, s1.d, op1);
+      if (!r2) return null;
+      rn = r2[0]; rd = r2[1];
+    }
+
+    let s = simplify(rn, rd);
+    if (!s || s.d === 0 || Math.abs(s.n) > 200 || Math.abs(s.d) > 50 || s.n === 0) return null;
+    if (new Set([op1, op2]).size < 2) return null;
+
+    return {
+      display: `${a_n}/${a_d} ${op1} ${b_n}/${b_d} ${op2} ${c_n}/${c_d}`,
+      answer: s,
+      ops: [op1, op2],
+      a: [a_n, a_d], b: [b_n, b_d], c: [c_n, c_d],
+      op1, op2
+    };
+  }
+
+  function generateProblem() {
+    let p = null, tries = 0;
+    while (!p && tries < 200) { tries++; p = makeTwoOp(); }
+    return p;
+  }
+
+  function opName(op) { return { '+': 'adding', '-': 'subtracting', '×': 'multiplying', '÷': 'dividing' }[op]; }
+
+  function hintFor(prob) {
+    let ops = prob.ops;
+    let hasMulDiv = ops.some(o => o === '×' || o === '÷');
+    let hasAddSub = ops.some(o => o === '+' || o === '-');
+    let parts = [];
+    if (hasMulDiv && hasAddSub) parts.push('Remember: multiply and divide before you add or subtract (order of operations!).');
+    if (ops.includes('÷')) parts.push('To divide fractions, flip the second one and multiply.');
+    if (hasAddSub) parts.push('To add or subtract fractions, find a common denominator first.');
+    if (ops.includes('×')) parts.push('To multiply fractions, multiply the numerators together and the denominators together.');
+    parts.push('At the end, simplify your answer fully (divide by the GCF).');
+    return parts.join(' ');
+  }
+
+  function stepByStep(prob) {
+    let { a, b, c, op1, op2 } = prob;
+    let [an, ad] = [a[0], a[1]], [bn, bd] = [b[0], b[1]], [cn, cd] = [c[0], c[1]];
+    let hasMulDiv1 = (op1 === '×' || op1 === '÷');
+    let hasMulDiv2 = (op2 === '×' || op2 === '÷');
+    let lines = [];
+    lines.push(`Expression: ${an}/${ad} ${op1} ${bn}/${bd} ${op2} ${cn}/${cd}`);
+
+    if (hasMulDiv1 || (!hasMulDiv1 && !hasMulDiv2)) {
+      lines.push(`Step 1: Work left to right.`);
+      let step1n, step1d;
+      if (op1 === '+') { let L = lcm(ad, bd); step1n = an * (L / ad) + bn * (L / bd); step1d = L; lines.push(`  ${an}/${ad} + ${bn}/${bd}: common denominator = ${L} → ${step1n}/${step1d}`); }
+      else if (op1 === '-') { let L = lcm(ad, bd); step1n = an * (L / ad) - bn * (L / bd); step1d = L; lines.push(`  ${an}/${ad} - ${bn}/${bd}: common denominator = ${L} → ${step1n}/${step1d}`); }
+      else if (op1 === '×') { step1n = an * bn; step1d = ad * bd; lines.push(`  ${an}/${ad} × ${bn}/${bd} = ${step1n}/${step1d}`); }
+      else if (op1 === '÷') { step1n = an * bd; step1d = ad * bn; lines.push(`  ${an}/${ad} ÷ ${bn}/${bd}: flip and multiply → ${an}/${ad} × ${bd}/${bn} = ${step1n}/${step1d}`); }
+      let s1 = simplify(step1n, step1d);
+      if (s1.n !== step1n || s1.d !== step1d) lines.push(`  Simplify: ${step1n}/${step1d} = ${s1.n}/${s1.d}`);
+      let [mn, md] = [s1.n, s1.d];
+      lines.push(`Step 2: Now compute (${mn}/${md}) ${op2} ${cn}/${cd}`);
+      let step2n, step2d;
+      if (op2 === '+') { let L = lcm(md, cd); step2n = mn * (L / md) + cn * (L / cd); step2d = L; lines.push(`  Common denominator = ${L} → ${step2n}/${step2d}`); }
+      else if (op2 === '-') { let L = lcm(md, cd); step2n = mn * (L / md) - cn * (L / cd); step2d = L; lines.push(`  Common denominator = ${L} → ${step2n}/${step2d}`); }
+      else if (op2 === '×') { step2n = mn * cn; step2d = md * cd; lines.push(`  ${mn}/${md} × ${cn}/${cd} = ${step2n}/${step2d}`); }
+      else if (op2 === '÷') { step2n = mn * cd; step2d = md * cn; lines.push(`  Flip and multiply → ${mn}/${md} × ${cd}/${cn} = ${step2n}/${step2d}`); }
+      let sf = simplify(step2n, step2d);
+      if (sf.n !== step2n || sf.d !== step2d) lines.push(`  Simplify: ${step2n}/${step2d} = ${sf.n}/${sf.d}`);
+      lines.push(`Answer: ${sf.n}/${sf.d}`);
+    } else {
+      lines.push(`Step 1: Since × and ÷ come before + and −, do ${op2} first.`);
+      let step1n, step1d;
+      if (op2 === '×') { step1n = bn * cn; step1d = bd * cd; lines.push(`  ${bn}/${bd} × ${cn}/${cd} = ${step1n}/${step1d}`); }
+      else if (op2 === '÷') { step1n = bn * cd; step1d = bd * cn; lines.push(`  ${bn}/${bd} ÷ ${cn}/${cd}: flip → ${bn}/${bd} × ${cd}/${cn} = ${step1n}/${step1d}`); }
+      let s1 = simplify(step1n, step1d);
+      if (s1.n !== step1n || s1.d !== step1d) lines.push(`  Simplify: ${step1n}/${step1d} = ${s1.n}/${s1.d}`);
+      let [mn, md] = [s1.n, s1.d];
+      lines.push(`Step 2: Now ${op1} with the first fraction.`);
+      let step2n, step2d;
+      if (op1 === '+') { let L = lcm(ad, md); step2n = an * (L / ad) + mn * (L / md); step2d = L; lines.push(`  ${an}/${ad} + ${mn}/${md}: common denominator = ${L} → ${step2n}/${step2d}`); }
+      else if (op1 === '-') { let L = lcm(ad, md); step2n = an * (L / ad) - mn * (L / md); step2d = L; lines.push(`  ${an}/${ad} - ${mn}/${md}: common denominator = ${L} → ${step2n}/${step2d}`); }
+      let sf = simplify(step2n, step2d);
+      if (sf.n !== step2n || sf.d !== step2d) lines.push(`  Simplify: ${step2n}/${step2d} = ${sf.n}/${sf.d}`);
+      lines.push(`Answer: ${sf.n}/${sf.d}`);
+    }
+    return lines.join('\n');
+  }
+
+  const TOTAL = 10;
+  const PAD_COUNT = 10;
+  let correct = 0, attempts = 0, showingExplain = false, currentProblem = null;
+
+  const riverScene = document.getElementById('river-scene');
+  const lilyContainer = document.getElementById('lily-pads-container');
+  const frogEl = document.getElementById('frog');
+  const progressRow = document.getElementById('progress-row');
+  const questionText = document.getElementById('question-text');
+  const feedbackArea = document.getElementById('feedback-area');
+  const numInput = document.getElementById('num-input');
+  const denInput = document.getElementById('den-input');
+  const submitBtn = document.getElementById('submit-btn');
+  const correctCount = document.getElementById('correct-count');
+  const attemptCount = document.getElementById('attempt-count');
+  const winScreen = document.getElementById('win-screen');
+  const mainGame = document.getElementById('main-game');
+  const opsHint = document.getElementById('ops-hint');
+
+  let lilyPads = [];
+
+  function buildScene() {
+    lilyContainer.innerHTML = '';
+    lilyPads = [];
+    const sceneW = riverScene.offsetWidth || 680;
+    const startW = 54, endW = 54;
+    const available = sceneW - startW - endW;
+    const spacing = available / (PAD_COUNT + 1);
+    for (let i = 0; i < PAD_COUNT; i++) {
+      let pad = document.createElement('div');
+      pad.className = 'lily-pad';
+      let leftPct = ((startW + spacing * (i + 1) - 19) / sceneW * 100).toFixed(2);
+      pad.style.left = leftPct + '%';
+      pad.style.bottom = (22 + randInt(-4, 4)) + 'px';
+      lilyContainer.appendChild(pad);
+      lilyPads.push(pad);
+    }
+    moveFrog(0, false);
+  }
+
+  function moveFrog(step, animate) {
+    const sceneW = riverScene.offsetWidth || 680;
+    const startW = 54, endW = 54;
+    const available = sceneW - startW - endW;
+    const spacing = available / (PAD_COUNT + 1);
+    frogEl.style.transition = animate ? 'left 0.7s cubic-bezier(.68,-0.55,.27,1.55), bottom 0.3s' : 'none';
+    if (step === 0) {
+      frogEl.style.left = '18px';
+      frogEl.style.bottom = '80px';
+    } else if (step <= PAD_COUNT) {
+      let padLeft = startW + spacing * step - 14;
+      frogEl.style.left = padLeft + 'px';
+      frogEl.style.bottom = '58px';
+      if (animate) {
+        setTimeout(() => { frogEl.style.bottom = '80px'; }, 100);
+        setTimeout(() => { frogEl.style.bottom = '58px'; }, 400);
+      }
+      lilyPads[step - 1].classList.add('lit');
+    } else {
+      frogEl.style.left = (sceneW - endW - 6) + 'px';
+      frogEl.style.bottom = '80px';
+    }
+  }
+
+  function buildProgress() {
+    progressRow.innerHTML = '';
+    for (let i = 0; i < TOTAL; i++) {
+      let dot = document.createElement('div');
+      dot.className = 'prog-dot';
+      if (i < correct) dot.classList.add('done');
+      else if (i === correct) dot.classList.add('current');
+      progressRow.appendChild(dot);
+    }
+  }
+
+  function loadProblem() {
+    showingExplain = false;
+    attempts = 0;
+    feedbackArea.className = '';
+    feedbackArea.style.display = 'none';
+    feedbackArea.innerHTML = '';
+    numInput.value = '';
+    denInput.value = '';
+    numInput.disabled = false;
+    denInput.disabled = false;
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Check';
+    submitBtn.onclick = checkAnswer;
+    attemptCount.textContent = '0';
+    let p, tries = 0;
+    do { p = generateProblem(); tries++; } while (!p && tries < 300);
+    currentProblem = p;
+    questionText.textContent = p.display;
+    opsHint.textContent = 'Operations: ' + p.ops.map(opName).join(' and ');
+    buildProgress();
+    numInput.focus();
+  }
+
+  function checkAnswer() {
+    if (showingExplain) { nextAfterExplain(); return; }
+    let nv = parseInt(numInput.value.trim());
+    let dv = parseInt(denInput.value.trim());
+    if (isNaN(nv)) { feedbackArea.className = 'hint'; feedbackArea.style.display = 'block'; feedbackArea.textContent = 'Please enter a number for the numerator.'; return; }
+    if (isNaN(dv)) dv = 1;
+    let ans = currentProblem.answer;
+    let userS = simplify(nv, dv);
+    if (!userS) { feedbackArea.className = 'hint'; feedbackArea.style.display = 'block'; feedbackArea.textContent = 'Denominator cannot be zero!'; return; }
+    attempts++;
+    attemptCount.textContent = attempts;
+
+    if (userS.n === ans.n && userS.d === ans.d) {
+      correct++;
+      correctCount.textContent = correct;
+      feedbackArea.className = 'correct';
+      feedbackArea.style.display = 'block';
+      feedbackArea.textContent = correct < TOTAL
+        ? `Correct! 🎉 The answer is ${ans.n}${ans.d === 1 ? '' : '/' + ans.d}. The frog jumps to the next lily pad!`
+        : `Amazing! 🎉 ${ans.n}${ans.d === 1 ? '' : '/' + ans.d} — the frog made it across!`;
+      moveFrog(correct, true);
+      buildProgress();
+      numInput.disabled = true;
+      denInput.disabled = true;
+      if (correct >= TOTAL) {
+        setTimeout(showWin, 1200);
+      } else {
+        submitBtn.textContent = 'Next problem →';
+        submitBtn.onclick = () => loadProblem();
+      }
+    } else if (attempts === 1) {
+      feedbackArea.className = 'hint';
+      feedbackArea.style.display = 'block';
+      feedbackArea.innerHTML = '<strong>Not quite.</strong> Here\'s a hint:<br>' + hintFor(currentProblem);
+      numInput.value = ''; denInput.value = ''; numInput.focus();
+    } else {
+      feedbackArea.className = 'explain';
+      feedbackArea.style.display = 'block';
+      feedbackArea.innerHTML = '<strong>Let\'s walk through it:</strong><br><pre>' + stepByStep(currentProblem) + '</pre>Now try a similar problem!';
+      numInput.disabled = true;
+      denInput.disabled = true;
+      showingExplain = true;
+      submitBtn.textContent = 'Got it — next problem →';
+    }
+  }
+
+  function nextAfterExplain() {
+    showingExplain = false;
+    numInput.disabled = false;
+    denInput.disabled = false;
+    submitBtn.textContent = 'Check';
+    submitBtn.onclick = checkAnswer;
+    feedbackArea.className = '';
+    feedbackArea.style.display = 'none';
+    let p, tries = 0;
+    do { p = generateProblem(); tries++; } while (!p && tries < 300);
+    currentProblem = p;
+    questionText.textContent = p.display;
+    opsHint.textContent = 'Operations: ' + p.ops.map(opName).join(' and ');
+    attempts = 0;
+    numInput.value = ''; denInput.value = '';
+    attemptCount.textContent = '0';
+    numInput.focus();
+  }
+
+  function showWin() {
+    mainGame.style.display = 'none';
+    winScreen.style.display = 'block';
+  }
+
+  document.getElementById('play-again').onclick = function () {
+    correct = 0; attempts = 0; showingExplain = false;
+    correctCount.textContent = '0';
+    mainGame.style.display = 'block';
+    winScreen.style.display = 'none';
+    lilyPads.forEach(p => p.classList.remove('lit'));
+    moveFrog(0, false);
+    buildProgress();
+    loadProblem();
+  };
+
+  submitBtn.onclick = checkAnswer;
+  numInput.addEventListener('keydown', e => { if (e.key === 'Enter') denInput.focus(); });
+  denInput.addEventListener('keydown', e => { if (e.key === 'Enter') checkAnswer(); });
+
+  buildScene();
+  loadProblem();
+})();
+</script>
+</body>
+</html>
